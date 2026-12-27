@@ -1,0 +1,11 @@
+# Cloud Run / Antigravity Apps Starter Tier (--no-build) upload rules:
+# Keep prebuilt dist/, server.mjs, and package.json; exclude duplicate source assets & dev deps.
+.git
+.gitignore
+node_modules/
+public/
+src/
+scripts/
+index.html
+vite.config.js
+*.log

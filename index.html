@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#030816" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="粒子圣诞树" />
+  <meta property="og:title" content="流光星尘 · 3D 互动粒子圣诞树 | Merry Christmas" />
+  <meta property="og:description" content="指尖拨动三万颗流光星尘，拆星愿盲盒、绘3D星光、摇一摇落雪，聆听圣诞八音盒旋律" />
+  <meta property="og:image" content="https://yaoflow.com/xmas/og-cover.png" />
+  <meta property="og:type" content="website" />
+  <title>流光星尘 · 3D 互动粒子圣诞树 | Merry Christmas</title>
+  <!-- Synchronous 0-flicker GeoIP injection served by Nginx memory (ignored silently on localhost) -->
+  <script src="./geo.js" onerror="window.__XMAS_GEO__={}"></script>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <!-- Hidden >300x300 cover image at top of body for WeChat / QQ native link-card scraper -->
+  <div style="position:fixed;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none" aria-hidden="true">
+    <img src="./og-cover.png" width="320" height="320" alt="3D 粒子圣诞树" />
+  </div>
+
+  <!-- WebGL 3D Canvas Container -->
+  <div id="canvas-container" aria-label="3D 粒子圣诞树互动场景"></div>
+
+  <!-- Long-Press Charge Cursor Ring -->
+  <div id="charge-ring" class="hidden" aria-hidden="true">
+    <svg viewBox="0 0 100 100">
+      <circle class="ring-bg" cx="50" cy="50" r="42" />
+      <circle id="charge-progress" class="ring-fg" cx="50" cy="50" r="42" />
+    </svg>
+    <span id="charge-label" class="charge-label">⚡蓄力</span>
+  </div>
+
+  <!-- Floating Holiday Greeting Header (tappable on mobile to edit custom wish) -->
+  <div id="wish-banner">
+    <div class="wish-eyebrow">✦ STARLIGHT PARTICLE SYMPHONY ✦</div>
+    <h1 id="wish-title">Merry Christmas</h1>
+    <p id="wish-subtitle">愿万千流光星尘，为你点亮平安与喜乐</p>
+  </div>
+
+  <!-- Real-time Recognized Gesture Feedback Pill -->
+  <div id="gesture-pill" class="gesture-pill" role="status" aria-live="polite">
+    <span id="gesture-icon">🎁</span>
+    <span id="gesture-text">点漂浮礼盒拆惊喜 · 开画笔绘3D星光 · 快划夜空射流星</span>
+  </div>
+
+  <!-- Clean Top HUD Bar (No music selection bar, no manual language bar — pure & automatic!) -->
+  <header id="hud-top" class="hud-panel">
+    <!-- Desktop Left: Brand & FPS -->
+    <div class="brand-group desktop-only">
+      <div class="brand-badge">🎄</div>
+      <div class="brand-meta">
+        <span id="brand-name" class="brand-name">流光星尘圣诞树</span>
+        <span id="stats-badge" class="stats-badge">30,580 粒子 · 60 FPS</span>
+      </div>
+    </div>
+
+    <!-- Mobile Left Spacer so right-corner icons float discreetly -->
+    <div class="mobile-only"></div>
+
+    <!-- Right Corner Controls -->
+    <div class="top-actions">
+      <!-- Desktop Inline Controls -->
+      <button id="btn-sound" class="glass-btn active desktop-only" type="button">
+        <span class="btn-icon">🎵</span>
+        <span id="lbl-sound" class="btn-label">音效</span>
+      </button>
+
+      <button id="btn-piano-toggle" class="glass-btn desktop-only" type="button">
+        <span class="btn-icon">🎹</span>
+        <span id="lbl-piano" class="btn-label">星光琴键</span>
+      </button>
+
+      <button id="btn-camera" class="glass-btn accent-btn desktop-only" type="button">
+        <span class="btn-icon">🖐️</span>
+        <span id="lbl-ai-hand" class="btn-label">AI手势</span>
+      </button>
+
+      <button id="btn-wish" class="glass-btn desktop-only" type="button">
+        <span class="btn-icon">✍️</span>
+        <span id="lbl-wish" class="btn-label">祝福</span>
+      </button>
+
+      <button id="btn-qr" class="glass-btn desktop-only" type="button">
+        <span class="btn-icon">📱</span>
+        <span id="lbl-qr" class="btn-label">分享/扫码</span>
+      </button>
+
+      <button id="btn-fullscreen" class="glass-btn icon-only desktop-only" type="button" aria-label="全屏">
+        <span>⛶</span>
+      </button>
+
+      <!-- Mobile Discreet Corner Sound Button (40x40px) -->
+      <button id="mob-btn-sound" class="mob-icon-btn active mobile-only" type="button" aria-label="音乐与音效开关">
+        🎵
+      </button>
+
+      <!-- Immersive Clean View Button (40x40px on mobile) -->
+      <button id="btn-hide-ui" class="glass-btn icon-only mob-icon-adapt" type="button" aria-label="沉浸观赏">
+        <span>👁️</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Floating Restore UI Button when Immersive Hidden -->
+  <button id="btn-restore-ui" class="glass-btn restore-ui-btn hidden" type="button">
+    <span id="lbl-restore-ui">👁️ 显示界面</span>
+  </button>
+
+  <!-- Interactive 8-Key Crystal Piano Fountain Bar (Full-width touch glissando on mobile!) -->
+  <div id="piano-bar" class="piano-bar hidden hud-panel" aria-label="星光音阶喷泉琴键">
+    <div class="piano-top-row mobile-only">
+      <span id="mob-piano-title">🎹 点按或手指滑奏发射星光喷泉</span>
+      <button id="btn-piano-close" class="cam-close" type="button">✕</button>
+    </div>
+    <span id="lbl-piano-hint" class="piano-hint desktop-only">🎹 点击或滑过琴键（键盘 1-8 / A-K）发射星光音阶喷泉：</span>
+    <div class="piano-keys" id="piano-keys">
+      <button class="piano-key" type="button" data-note="0"><b>Do</b><small>1</small></button>
+      <button class="piano-key" type="button" data-note="1"><b>Re</b><small>2</small></button>
+      <button class="piano-key" type="button" data-note="2"><b>Mi</b><small>3</small></button>
+      <button class="piano-key" type="button" data-note="3"><b>Fa</b><small>4</small></button>
+      <button class="piano-key" type="button" data-note="4"><b>Sol</b><small>5</small></button>
+      <button class="piano-key" type="button" data-note="5"><b>La</b><small>6</small></button>
+      <button class="piano-key" type="button" data-note="6"><b>Ti</b><small>7</small></button>
+      <button class="piano-key" type="button" data-note="7"><b>Do+</b><small>8</small></button>
+    </div>
+  </div>
+
+  <!-- Desktop Gesture Quick Hints Strip -->
+  <div id="gesture-guide" class="gesture-guide hud-panel desktop-only"></div>
+
+  <!-- DESKTOP Bottom Floating Control Dock (> 768px) -->
+  <footer id="hud-bottom" class="hud-panel desktop-only">
+    <div class="dock-section">
+      <div class="pill-group" id="shape-group">
+        <button class="pill-btn shape-btn active" type="button" data-shape="0">🎄 圣树</button>
+        <button class="pill-btn shape-btn" type="button" data-shape="1">🌌 星璇</button>
+        <button class="pill-btn shape-btn" type="button" data-shape="2">❄️ 水晶球</button>
+        <button class="pill-btn shape-btn" type="button" data-shape="3">💖 星心</button>
+        <button class="pill-btn shape-btn" type="button" data-shape="4">🎁 礼盒</button>
+        <button class="pill-btn shape-btn" type="button" data-shape="5">🔔 金钟</button>
+      </div>
+    </div>
+
+    <div class="dock-divider"></div>
+
+    <div class="dock-section">
+      <div class="theme-group" id="theme-group">
+        <button class="theme-swatch theme-btn active" type="button" data-theme="emerald">
+          <span class="swatch-dot swatch-emerald"></span>
+          <span class="swatch-name" data-theme-label="emerald">翡翠</span>
+        </button>
+        <button class="theme-swatch theme-btn" type="button" data-theme="aurora">
+          <span class="swatch-dot swatch-aurora"></span>
+          <span class="swatch-name" data-theme-label="aurora">极光</span>
+        </button>
+        <button class="theme-swatch theme-btn" type="button" data-theme="crimson">
+          <span class="swatch-dot swatch-crimson"></span>
+          <span class="swatch-name" data-theme-label="crimson">绯红</span>
+        </button>
+        <button class="theme-swatch theme-btn" type="button" data-theme="cyber">
+          <span class="swatch-dot swatch-cyber"></span>
+          <span class="swatch-name" data-theme-label="cyber">霓虹</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="dock-divider"></div>
+
+    <div class="dock-section">
+      <button id="btn-draw" class="pill-btn" type="button">🪄 星光画笔</button>
+      <button id="btn-clear-draw" class="pill-btn hidden" type="button">🧹 散星</button>
+      <button id="btn-brush" class="pill-btn" type="button">✨ 拨星</button>
+      <button id="btn-meteor" class="pill-btn" type="button">🌠 流星雨</button>
+      <button id="btn-finale" class="pill-btn finale-btn" type="button">🎆 盛典</button>
+    </div>
+  </footer>
+
+  <!-- NATIVE-GRADE MOBILE Bottom Ergonomic Thumb Zone (<= 768px, 44-50px tap targets!) -->
+  <footer id="mob-hud-bottom" class="mob-hud-bottom hud-panel mobile-only">
+    <!-- Floating Clear Drawn Garland Chip (only visible after drawing) -->
+    <button id="mob-btn-clear-draw" class="mob-clear-chip hidden" type="button">
+      🧹 散做烟花
+    </button>
+
+    <!-- Row 1: Smooth Horizontal Swipeable 6-Shape Pill Rail (38px tall, 13px crisp labels) -->
+    <div class="mob-shape-rail" id="mob-shape-rail">
+      <button class="mob-shape-pill shape-btn active" type="button" data-shape="0">🎄 圣树</button>
+      <button class="mob-shape-pill shape-btn" type="button" data-shape="1">🌌 星璇</button>
+      <button class="mob-shape-pill shape-btn" type="button" data-shape="2">❄️ 水晶球</button>
+      <button class="mob-shape-pill shape-btn" type="button" data-shape="3">💖 星心</button>
+      <button class="mob-shape-pill shape-btn" type="button" data-shape="4">🎁 礼盒</button>
+      <button class="mob-shape-pill shape-btn" type="button" data-shape="5">🔔 金钟</button>
+    </div>
+
+    <!-- Row 2: 5 Spacious 50px-Tall Labeled Thumb Action Buttons -->
+    <div class="mob-tab-bar">
+      <button id="mob-btn-draw" class="mob-tab-btn" type="button">
+        <span class="mob-tab-icon">🪄</span>
+        <span id="mob-lbl-draw" class="mob-tab-label">画星光</span>
+      </button>
+      <button id="mob-btn-piano" class="mob-tab-btn" type="button">
+        <span class="mob-tab-icon">🎹</span>
+        <span id="mob-lbl-piano" class="mob-tab-label">弹琴键</span>
+      </button>
+      <button id="mob-btn-meteor" class="mob-tab-btn" type="button">
+        <span class="mob-tab-icon">🌠</span>
+        <span id="mob-lbl-meteor" class="mob-tab-label">流星雨</span>
+      </button>
+      <button id="mob-btn-finale" class="mob-tab-btn highlight" type="button">
+        <span class="mob-tab-icon">🎆</span>
+        <span id="mob-lbl-finale" class="mob-tab-label">大盛典</span>
+      </button>
+      <button id="mob-btn-more" class="mob-tab-btn" type="button">
+        <span class="mob-tab-icon">🎛️</span>
+        <span id="mob-lbl-more" class="mob-tab-label">更多玩法</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- Mobile Native Bottom Sheet Drawer (Themes, Shake/Gyro, AI Hand, Wish & Share — No Music Selection Bar!) -->
+  <div id="mobile-drawer" class="drawer-root hidden" role="dialog" aria-modal="true">
+    <div id="drawer-dim" class="drawer-dim"></div>
+    <div class="drawer-sheet">
+      <div class="drawer-handle"></div>
+      <div class="drawer-header">
+        <h3 id="drawer-title">✨ 更多互动玩法与设置</h3>
+        <button id="btn-drawer-close" class="cam-close" type="button">✕</button>
+      </div>
+
+      <div class="drawer-scroll">
+        <!-- 4 Themes 2x2 Big Cards -->
+        <div class="drawer-section">
+          <div id="drawer-sec-theme" class="drawer-sec-label">🎨 流光主题配色</div>
+          <div class="drawer-grid-2">
+            <button class="drawer-card theme-btn active" type="button" data-theme="emerald">
+              <span class="swatch-dot swatch-emerald"></span>
+              <span data-theme-full="emerald">鎏金翡翠</span>
+            </button>
+            <button class="drawer-card theme-btn" type="button" data-theme="aurora">
+              <span class="swatch-dot swatch-aurora"></span>
+              <span data-theme-full="aurora">极光冰晶</span>
+            </button>
+            <button class="drawer-card theme-btn" type="button" data-theme="crimson">
+              <span class="swatch-dot swatch-crimson"></span>
+              <span data-theme-full="crimson">绯红星夜</span>
+            </button>
+            <button class="drawer-card theme-btn" type="button" data-theme="cyber">
+              <span class="swatch-dot swatch-cyber"></span>
+              <span data-theme-full="cyber">赛博霓虹</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Advanced Interactive Features & Share -->
+        <div class="drawer-section">
+          <div id="drawer-sec-tools" class="drawer-sec-label">🕹️ 进阶互动与分享</div>
+          <div class="drawer-grid-2">
+            <button id="drawer-btn-force" class="drawer-card" type="button">
+              ✨ 指尖力场：拨动星尘
+            </button>
+            <button id="drawer-btn-shake" class="drawer-card" type="button">
+              📳 手机摇一摇落雪 &amp; 陀螺仪
+            </button>
+            <button id="drawer-btn-ai" class="drawer-card" type="button">
+              🖐️ 前置镜头 AI 隔空手势
+            </button>
+            <button id="drawer-btn-wish" class="drawer-card" type="button">
+              ✍️ 定制专属圣诞祝福语
+            </button>
+          </div>
+          <button id="drawer-btn-share" class="drawer-card drawer-share-cta" type="button">
+            📤 分享给好友 / 扫码玩
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Webcam Hand Gesture Floating PiP Dock -->
+  <aside id="camera-dock" class="camera-dock hidden" aria-label="AI 隔空手势预览窗">
+    <div class="camera-header">
+      <span class="cam-dot"></span>
+      <span id="hand-gesture-label" class="cam-title">正在初始化本地 AI 手势引擎...</span>
+      <button id="btn-camera-close" class="cam-close" type="button">✕</button>
+    </div>
+    <div class="camera-stage">
+      <video id="webcam-video" autoplay playsinline muted></video>
+      <canvas id="webcam-overlay"></canvas>
+    </div>
+    <div id="camera-legend" class="camera-legend">
+      <span>👋 移手：旋转拨星</span>
+      <span>🤏 捏合：拆盒/烟花</span>
+      <span>✋ 张掌：化作星璇</span>
+      <span>✊ 握拳：凝聚圣树</span>
+    </div>
+  </aside>
+
+  <!-- Custom Holiday Wish Modal -->
+  <div id="wish-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="lbl-wish-heading">✨ 定制专属圣诞祝福</h2>
+        <button id="btn-wish-close" class="cam-close" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <label id="lbl-wish-title" class="field-label" for="input-wish-title">主标题祝福语</label>
+        <input id="input-wish-title" type="text" maxlength="36" placeholder="例如：Merry Christmas, 小满" />
+
+        <label id="lbl-wish-sub" class="field-label" for="input-wish-sub">星尘寄语</label>
+        <input id="input-wish-sub" type="text" maxlength="60" placeholder="例如：愿万千流光星尘，为你点亮新一年的温柔与浪漫" />
+
+        <div id="wish-preset-chips" class="preset-chips"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-wish-save" class="pill-btn finale-btn modal-cta" type="button">✨ 应用并绽放星光</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Festive Poster Image, QR & WeChat-Ready Share Modal -->
+  <div id="qr-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card qr-card">
+      <div class="modal-header">
+        <h2 id="lbl-qr-heading">🎄 专属圣诞海报 · 分享好友</h2>
+        <button id="btn-qr-close" class="cam-close" type="button">✕</button>
+      </div>
+      <div class="qr-body">
+        <div class="poster-wrap">
+          <img id="share-poster-img" class="share-poster-img" alt="3D 粒子圣诞树祝福海报" />
+          <canvas id="qr-canvas" class="hidden"></canvas>
+        </div>
+        <p id="lbl-qr-tip" class="qr-tip">👆 微信内长按上方海报可直接「发送给朋友 / 保存图片」，也可复制链接或点右上角分享</p>
+        <div class="qr-url-box" id="qr-url-text">https://yaoflow.com/xmas/</div>
+      </div>
+      <div class="modal-footer qr-actions">
+        <button id="btn-copy-link" class="pill-btn modal-cta" type="button">📋 复制祝福口令</button>
+        <button id="btn-native-share" class="pill-btn finale-btn modal-cta" type="button">📤 发送给朋友</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- WeChat / In-App Browser Top-Right `···` Share Guide Overlay -->
+  <div id="wechat-share-guide" class="wx-guide-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="wx-arrow-wrap" aria-hidden="true">
+      <svg class="wx-arrow-svg" viewBox="0 0 120 110" fill="none">
+        <path d="M18 96 C 42 86, 82 64, 98 16" stroke="#ffd970" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="7 7" />
+        <path d="M83 24 L99 12 L106 31" stroke="#ffd970" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <div class="wx-dots-badge">···</div>
+    </div>
+    <div class="wx-guide-card">
+      <div class="wx-guide-icon">🎄</div>
+      <h3 id="wx-guide-title">点右上角「···」即可分享</h3>
+      <p id="wx-guide-desc1" class="wx-guide-p1">选择「发送给朋友」或「分享到朋友圈」</p>
+      <div id="wx-guide-desc2" class="wx-guide-copied-box">
+        ✅ 专属祝福口令与链接也已自动复制，可直接回聊天框粘贴发送！
+      </div>
+      <button id="btn-wx-guide-close" class="pill-btn finale-btn modal-cta" type="button">我知道了</button>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
